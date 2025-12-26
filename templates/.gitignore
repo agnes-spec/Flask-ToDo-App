@@ -1,0 +1,14 @@
+# Python virtual environment folder
+venv/
+
+# Flask instance folder which contains the SQLite database
+instance/
+
+# Flask and Python cache files
+__pycache__/
+*.pyc
+*.pyo
+
+# Operating system files
+.DS_Store
+Thumbs.db

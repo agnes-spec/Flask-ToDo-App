@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Flask To-Do List</title>
+    <style>
+        /* Basic CSS for the To-Do List */
+        body { font-family: sans-serif; background: #e9ecef; color: #343a40; }
+        .header { background-color: #007bff; color: white; padding: 20px; text-align: center; }
+        .header h1 { margin: 0; }
+        .header a { color: white; text-decoration: none; margin-left: 15px; padding: 5px 10px; border: 1px solid white; border-radius: 4px; }
+        .container { max-width: 800px; margin: 30px auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        /* Flash messages */
+        .message { padding: 10px; margin-bottom: 15px; border-radius: 4px; font-weight: bold; }
+        .message.success { background-color: #d4edda; color: #155724; }
+        .message.info { background-color: #d1ecf1; color: #0c5460; }
+        .message.danger { background-color: #f8d7da; color: #721c24; }
+        /* Add new item form */
+        .add-form { display: flex; flex-wrap: wrap; margin-bottom: 25px; gap: 10px; }
+        .add-form input[type="text"] { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; min-width: 250px; }
+        .add-form input[type="datetime-local"] { padding: 10px; border: 1px solid #ccc; border-radius: 4px; flex-grow: 1; min-width: 150px; }
+        .add-form button { padding: 10px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        /* To-Do List */
+        .todo-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid #eee; transition: background-color 0.3s ease; }
+        .todo-item:last-child { border-bottom: none; }
+        .todo-text { flex-grow: 1; font-size: 18px; margin-right: 15px; }
+        .todo-text.completed { text-decoration: line-through; color: #6c757d; }
+        .todo-actions a { margin-left: 10px; text-decoration: none; padding: 5px 10px; border-radius: 4px; }
+        .action-complete { background-color: #ffc107; color: #343a40; }
+        .action-delete { background-color: #dc3545; color: white; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>My To-Do List</h1>
+        {% if current_user.is_authenticated %}
+            <p>Logged in as: <strong>{{ current_user.username }}</strong> <a href="{{ url_for('logout') }}">Logout</a></p>
+        {% endif %}
+    </div>
+
+    <div class="container">
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="message {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('index') }}" class="add-form">
+            <input type="text" name="todo-item" placeholder="Add a new to-do item..." required>
+            <input type="datetime-local" name="due-date" title="Set Due Date and Time">
+            <button type="submit">Add Task</button>
+        </form>
+
+        {% for todo in todo_list %}
+            <div class="todo-item" data-id="{{ todo.id }}">
+                <span class="todo-text {% if todo.complete %}completed{% endif %}">
+                    {{ todo.text }}
+                    
+                    {% if todo.due_date %}
+                        <small style="color: #6c757d; margin-left: 10px;">Due: {{ todo.due_date.strftime('%Y-%m-%d %H:%M') }}</small>
+                        
+                        <span class="due-timestamp" style="display:none;">{{ todo.due_date.isoformat() }}</span>
+                    {% endif %}
+                </span>
+                
+                <div class="todo-actions">
+                    <a href="{{ url_for('complete', todo_id=todo.id) }}" class="action-complete">
+                        {% if todo.complete %}Uncomplete{% else %}Complete{% endif %}
+                    </a>
+                    <a href="{{ url_for('delete', todo_id=todo.id) }}" class="action-delete">Delete</a>
+                </div>
+            </div>
+        {% else %}
+            <p style="text-align: center; color: #6c757d;">No tasks yet. Add one above!</p>
+        {% endfor %}
+
+    </div>
+    
+    <script>
+        function checkDeadlines() {
+            const todoItems = document.querySelectorAll('.todo-item');
+            const now = new Date();
+            let alertTriggered = false;
+
+            todoItems.forEach(item => {
+                const textElement = item.querySelector('.todo-text');
+                const isComplete = textElement.classList.contains('completed');
+                
+                const dueTimestampElement = item.querySelector('.due-timestamp');
+                
+                // Skip if no due date, task is complete, or an alert has already sounded
+                if (!dueTimestampElement || isComplete || alertTriggered) {
+                    return; 
+                }
+
+                const dueTime = new Date(dueTimestampElement.textContent);
+
+                // Check if the due time is in the past
+                if (dueTime < now) {
+                    const taskText = textElement.textContent.trim().split('Due:')[0].trim(); // Extract task name
+                    
+                    // 1. SOUND ALERT (using a common, safe external sound file)
+                    new Audio('https://www.soundjay.com/buttons/beep-07.wav').play(); 
+                    
+                    // 2. VISUAL ALERT
+                    alert(`🚨 DEADLINE MISSED! Your task is overdue: ${taskText}`);
+                    
+                    // Highlight the overdue task
+                    item.style.backgroundColor = '#f8d7da'; 
+                    item.style.border = '2px solid #dc3545';
+                    
+                    alertTriggered = true; // Prevent multiple sound alerts during this 5s check interval
+                }
+            });
+        }
+
+        // Run the check every 5 seconds (5000 milliseconds)
+        setInterval(checkDeadlines, 5000); 
+    </script>
+</body>
+</html>
